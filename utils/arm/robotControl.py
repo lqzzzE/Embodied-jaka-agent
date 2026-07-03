@@ -33,6 +33,8 @@ class RobotControl:
         Returns:
             int: 返回错误码（0 表示成功），或根据 SDK 定义返回执行状态。
         """
+        self.joint_move(joint_pos, move_mode, is_block, speed)
+
         return self.robot.joint_move(joint_pos, move_mode, is_block, speed)
     
     def linear_move(self, end_pos, move_mode, is_block, speed):
@@ -52,6 +54,7 @@ class RobotControl:
                 成功返回 `(0,)`，失败返回其他错误码（SDK 定义为元组格式）。
         """
         	#运动模式  
+        self.linear_move(end_pos, move_mode, is_block, speed)
         return self.robot.linear_move(end_pos, move_mode, is_block, speed)
 
     def get_pos(self):

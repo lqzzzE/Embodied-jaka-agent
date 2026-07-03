@@ -11,27 +11,34 @@
     }
   },
   {
-    "type": "function",
-    "function": {
-      "name": "move_to_location",
-      "description": "移动到指定的标记点位置",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "location_name": {
-            "type": "string",
-            "description": "目标位置的标记点名称,如工作台、客厅、书房、充电点"
-          }
-        },
-        "required": ["location_name"]
-      }
+  "type": "function",
+  "function": {
+    "name": "move_to_location",
+    "description": "移动到指定的标记点位置",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "location_name": {
+          "type": "string",
+          "enum": [
+            "桌位一",
+            "桌位2",
+            "桌位3",
+            "桌位4",
+            "桌位5"
+          ],
+          "description": "目标位置的严格标记点名称。用户说'1号桌'输出'桌位一'，'5号桌'必须输出'桌位5'"
+        }
+      },
+      "required": ["location_name"]
     }
-  },
+  }
+},
   {
     "type": "function",
     "function": {
       "name": "pickAndPlace",
-      "description": "抓取指定颜色的物体并且放置到某个位置,如抓取红色物体到1号位置",
+      "description": "抓取指定的物体并且放置到某个位置,如抓取红色物体到1号位置",
       "parameters": {
         "type": "object",
         "properties": {
@@ -44,7 +51,36 @@
             "description": "抓取目标物体后所需要放置位置的编号,如1,2,3等"
           }
         },
-        "required": ["color", "number"]
+        "required": [
+          "color",
+          "number"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "order_coffee",
+      "description": "处理顾客的点餐需求，提取饮品类型和附加配料信息",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "drink_type": {
+            "type": "string",
+            "description": "顾客点的标准咖啡名称，如'拿铁'、'美式'。如果是随心搭配，填'随心搭配'"
+          },
+          "toppings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "顾客在随心搭配中提到的配料关键词，如'开心果'、'椰果'、'奥利奥'。如果没有提到配料则为空数组"
+          }
+        },
+        "required": [
+          "drink_type"
+        ]
       }
     }
   }

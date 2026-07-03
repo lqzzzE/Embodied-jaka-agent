@@ -5,7 +5,6 @@ import math
 import platform
 import subprocess
 
-
 class MoveController:
     """
     A class to control the robot's movement, including navigation to markers,
@@ -207,27 +206,17 @@ class MoveController:
         return False
 
     def move_to_marker(self, marker_name, angle_offset=0.0, wait=True):
-        """
-        Moves the robot to a specified marker.
-
-        Args:
-            marker_name (str): The name of the target marker.
-            angle_offset (float): Optional angle offset in radians.
-            wait (bool): If True, waits for the movement to complete.
-
-        Returns:
-            If wait is True, returns bool indicating success.
-            If wait is False, returns the initial command response dict.
-        """
+    
         print(f"准备移动到: {marker_name}")
+
         command = f"/api/move?marker={marker_name}&angle_offset={angle_offset}"
+        
+        print(f"DEBUG: 实际发送的原始命令: {command}") 
         initial_response = self._send_command(command)
 
         if not wait or not initial_response or initial_response.get('status') != 'OK':
             return initial_response
 
-        # print(f"DEBUG: 移动命令响应: {initial_response}")
-        # 直接使用状态轮询等待移动完成
         return self.wait_for_move_completion()
 
     def patrol_markers(self, marker_list, count=-1):

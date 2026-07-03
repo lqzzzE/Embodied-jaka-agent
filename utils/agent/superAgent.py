@@ -110,52 +110,35 @@ class SuperAgent:
         
         # 预先构建请求模板，但不执行
         self.request_params = {
-            "model": "deepseek-v3-1-250821", # "doubao-seed-1-6-flash-250715", "deepseek-r1-250528", "deepseek-v3-1-250821"
+            "model": "ep-20260703124509-6c7lz", # "doubao-seed-1-6-flash-250715", "deepseek-r1-250528", "deepseek-v3-1-250821"
             "messages": self.messages,
             "tools": self.tools,
             # "thinking": {"type": "auto"} #  auto disabled enabled
         }
 
         # print(f"self.messages: {self.messages}")
-
-        
-
     def _execute_tool_calls(self):
-        # while True:
+        # 1. 第一次请求：模型决定调用什么工具
         completion: ChatCompletion = self.client.chat.completions.create(**self.request_params)
         response = completion.choices[0].message
-
-        # print(f"response: {response}")
+        
+        # 将模型发出的 tool_calls 请求存入历史
+        self.messages.append(response.model_dump())
 
         if completion.choices[0].finish_reason == "tool_calls":
-            # self.messages.append(response.model_dump())
-            tool_calls = response.tool_calls
-
-            for tool_call in tool_calls:
+            for tool_call in response.tool_calls:
                 tool_name = tool_call.function.name
+                arguments = json.loads(tool_call.function.arguments)
+                
                 print(f"🔧 执行工具: {tool_name}")
+                tool_result = "工具执行失败" # 默认结果
 
-                try:
-                    arguments = json.loads(tool_call.function.arguments)
-                except:
-                    print(f"⚠️ 工具 {tool_name} 参数解析失败: {tool_call.function.arguments}")
-                    arguments = {}
-
-                if self.is_cancel_intent(self.order) and tool_name == "move_to_location":
-                    print("⚠️ 检测到用户意图为取消，但模型尝试移动。已拦截该移动请求，改为执行 cancel_move。")
-                    try:
-                        tool_result = self.moveController.cancel_move()
-                        print(f"cancel_move result: {tool_result}")
-                    except Exception as e:
-                        print(f"执行 cancel_move 时发生错误: {e}")
-                    # 跳过执行模型原本的 move_to_location
-                    continue
-
+                # 执行逻辑
                 if tool_name == "move_to_location":
                     location_name = arguments.get("location_name", "")
-                    if location_name == "": # 如果没有提取到移动地点就取消移动
-                        continue
-                    tool_result = self.moveController.move_to_marker(location_name)
+                    # 这里执行移动，并捕获成功与否
+                    success = self.moveController.move_to_marker(location_name)
+                    tool_result = f"移动到 {location_name} 已完成" if success else f"移动到 {location_name} 失败"
 
                 elif tool_name == "cancel_move":
                     tool_result = self.moveController.cancel_move()
@@ -169,19 +152,57 @@ class SuperAgent:
                         # break
                     print("抓取成功")
 
+                elif tool_name == "order_coffee":
+                    drink_type = arguments.get("drink_type", "")
+                    toppings = arguments.get("toppings", [])
+
+                    # 菜单定义
+                    standard_menu = ["拿铁", "美式"]
+                    valid_toppings = ["开心果", "椰果", "奥利奥"]
+                    
+                    is_valid_order = False
+
+                    # 逻辑判断
+                    if drink_type in standard_menu:
+                        is_valid_order = True
+                    elif drink_type == "随心搭配":
+                        # 必须有配料，且所有提取到的配料都在支持列表中
+                        if toppings and all(item in valid_toppings for item in toppings):
+                            is_valid_order = True
+
+                    # 执行动作
+                    if is_valid_order:
+                        # TODO: 替换为实际的 TTS 语音调用代码
+                        print("稍后就为您制作")
+                        
+                        # TODO: 替换为实际的局域网通信代码（如 requests.post, TCP socket, 或 ROS publisher）
+                        print(f"发送指令至咖啡机器人 -> 饮品: {drink_type}, 配料: {toppings}")
+                        
+                        tool_result = "点餐成功，已发送指令"
+                    else:
+                        # TODO: 替换为实际的 TTS 语音调用代码
+                        print("抱歉，我们暂时没有这些")
+                        tool_result = "点餐失败，顾客点了菜单外物品"
+
                 else:
                     print(f"❌ 未知的工具函数: {tool_name}")
-                    # break
-
-                # self.messages.append({
-                #     "role": "tool",
-                #     "content": str(tool_result) if tool_result else f"{tool_name} 执行完成，但返回空",
-                #     "tool_call_id": tool_call.id
-                # })
+                self.messages.append({
+                    "role": "tool",
+                    "content": str(tool_result),
+                    "tool_call_id": tool_call.id
+                })
+                final_completion = self.client.chat.completions.create(
+                model=self.request_params["model"],
+                messages=self.messages, # 此时 messages 列表里全是 dict，不会报错了
+                tools=self.tools
+            )
+            print("模型最终反馈:", final_completion.choices[0].message.content)
+            # 可选：将最终回复也存入历史，保持完整对话流
+            self.messages.append(final_completion.choices[0].message.model_dump())
 
         elif completion.choices[0].finish_reason == "stop":
             print("模型回复:", response.content)
-            # break
+                # break
 
     def run(self, userMsg):
         self.add_user_message(userMsg)
